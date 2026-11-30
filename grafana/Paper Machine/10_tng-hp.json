@@ -1070,7 +1070,7 @@
                         "measurement": "dongtien_realtime",
                         "orderByTime": "ASC",
                         "policy": "default",
-                        "query": "SELECT sum(\"weight\")  / 1000 FROM \"cut_roll_production\" WHERE $timeFilter GROUP BY time($d_interval,-7h) fill(null)",
+                        "query": "SELECT sum(\"weight\")  / 1000 FROM \"cut_roll_production\" WHERE (\"crew\"::tag = 'A' OR \"crew\"::tag = 'B' OR \"crew\"::tag = 'C') AND $timeFilter GROUP BY time($d_interval,-7h) fill(null)",
                         "rawQuery": true,
                         "resultFormat": "time_series",
                         "select": [
