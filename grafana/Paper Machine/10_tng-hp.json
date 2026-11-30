@@ -1618,7 +1618,18 @@
                 }
               ],
               "queryOptions": {},
-              "transformations": []
+              "transformations": [
+                {
+                  "group": "convertFieldType",
+                  "kind": "Transformation",
+                  "spec": {
+                    "options": {
+                      "conversions": [],
+                      "fields": {}
+                    }
+                  }
+                }
+              ]
             }
           },
           "description": "",
@@ -1671,58 +1682,7 @@
                   },
                   "unit": "percent"
                 },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "Performance",
-                      "scope": "series"
-                    },
-                    "properties": [
-                      {
-                        "id": "mappings",
-                        "value": [
-                          {
-                            "options": {
-                              "from": 100,
-                              "result": {
-                                "index": 0,
-                                "text": "100"
-                              },
-                              "to": 1000
-                            },
-                            "type": "range"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "OEE",
-                      "scope": "series"
-                    },
-                    "properties": [
-                      {
-                        "id": "mappings",
-                        "value": [
-                          {
-                            "options": {
-                              "from": 101,
-                              "result": {
-                                "index": 0,
-                                "text": "1"
-                              },
-                              "to": 1000000
-                            },
-                            "type": "range"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
+                "overrides": []
               },
               "options": {
                 "barRadius": 0,
