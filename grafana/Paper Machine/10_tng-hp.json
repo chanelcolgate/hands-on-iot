@@ -4822,10 +4822,10 @@
         "1d"
       ],
       "fiscalYearStartMonth": 0,
-      "from": "now-30d/d+7h",
+      "from": "now-30d/d",
       "hideTimepicker": false,
       "timezone": "browser",
-      "to": "now-0d/d+7h+1s"
+      "to": "now-0d/d"
     },
     "title": "10_Tổng hợp",
     "variables": [
