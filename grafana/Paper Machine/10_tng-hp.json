@@ -1225,7 +1225,25 @@
                             }
                           ]
                         ],
-                        "tags": []
+                        "tags": [
+                          {
+                            "key": "crew::tag",
+                            "operator": "=",
+                            "value": "A"
+                          },
+                          {
+                            "condition": "OR",
+                            "key": "crew::tag",
+                            "operator": "=",
+                            "value": "B"
+                          },
+                          {
+                            "condition": "OR",
+                            "key": "crew::tag",
+                            "operator": "=",
+                            "value": "C"
+                          }
+                        ]
                       },
                       "version": "v0"
                     },
