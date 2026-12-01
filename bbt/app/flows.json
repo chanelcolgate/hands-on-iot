@@ -11,7 +11,7 @@
         "id": "43146d25428b1e63",
         "type": "tab",
         "label": "Máy bông tẩy trang 6x6",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -19,7 +19,7 @@
         "id": "42948bc9125c490d",
         "type": "tab",
         "label": "Máy cắt bông 01",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -27,7 +27,7 @@
         "id": "3285a4c8af3a7c07",
         "type": "tab",
         "label": "Máy cắt bông 02",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -35,7 +35,7 @@
         "id": "7555dfac4acb6bb1",
         "type": "tab",
         "label": "Máy xỏ ngón",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -43,7 +43,7 @@
         "id": "c05ce6de134a9170",
         "type": "tab",
         "label": "[ECU-1051]Máy bông tẩy trang dạng tròn 01",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -51,7 +51,7 @@
         "id": "dbad7decedbfed39",
         "type": "tab",
         "label": "[ECU-1051]Máy bông tẩy trang dạng tròn 02",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -59,7 +59,7 @@
         "id": "5c7160247c5d11a7",
         "type": "tab",
         "label": "[ECU-1051]Máy bông tẩy trang dạng tròn 03",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -75,7 +75,7 @@
         "id": "8d09205ba1926ae5",
         "type": "tab",
         "label": "[ECU-1051]Máy bông cắt/ 03",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -83,7 +83,7 @@
         "id": "a61be07d8a581ec2",
         "type": "tab",
         "label": "[ECU-1051]Máy bông cắt/ 04",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -91,7 +91,7 @@
         "id": "b3fb1ccd54f8e30d",
         "type": "tab",
         "label": "[ECU-1051]Máy bông tẩy trang 6cm x 6cm/ 02",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -99,7 +99,7 @@
         "id": "8d38d595ca3f424b",
         "type": "tab",
         "label": "[ECU-1051]Máy bông tẩy trang 6cm x 6cm/ 03",
-        "disabled": false,
+        "disabled": true,
         "info": "",
         "env": []
     },
@@ -781,7 +781,7 @@
         "type": "debug",
         "z": "547a59bae597a065",
         "name": "debug 9",
-        "active": true,
+        "active": false,
         "tosidebar": true,
         "console": false,
         "tostatus": false,
@@ -1483,7 +1483,7 @@
         "once": false,
         "onceDelay": 0.1,
         "topic": "",
-        "payload": "{\"w\":[{\"tag\":\"PLC_DELTA:target\",\"value\":360},{\"tag\":\"PLC_DELTA:reset_actual\",\"value\":100},{\"tag\":\"PLC_MITSU_FX3U_2:reset_total\",\"value\":0}]}",
+        "payload": "{\"w\":[{\"tag\":\"PLC_DELTA:target\",\"value\":250},{\"tag\":\"PLC_DELTA:reset_actual\",\"value\":100},{\"tag\":\"PLC_MITSU_FX3U_2:reset_total\",\"value\":0}]}",
         "payloadType": "json",
         "x": 380,
         "y": 1760,
@@ -1498,7 +1498,7 @@
         "type": "mqtt out",
         "z": "547a59bae597a065",
         "name": "",
-        "topic": "system/ynOYXkZZPmiXfkDMpBHZ/v1/devices/me/attributes",
+        "topic": "system/isSIDBhnNtHCZuXIpuES/v1/devices/me/attributes",
         "qos": "2",
         "retain": "",
         "respTopic": "",
@@ -1507,7 +1507,7 @@
         "correl": "",
         "expiry": "",
         "broker": "7198ec6c91eaea78",
-        "x": 780,
+        "x": 770,
         "y": 1760,
         "wires": []
     },
@@ -1523,6 +1523,35 @@
         "x": 925,
         "y": 1340,
         "wires": []
+    },
+    {
+        "id": "4bb038b212be8abb",
+        "type": "inject",
+        "z": "547a59bae597a065",
+        "name": "Command",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "[{\"tag\":\"PLC_DELTA:target\",\"value\":250}]",
+        "payloadType": "json",
+        "x": 380,
+        "y": 1840,
+        "wires": [
+            [
+                "86eda2d93c8f360f"
+            ]
+        ]
     },
     {
         "id": "1e3de0ed69b7f6b5",
@@ -1907,9 +1936,7 @@
         "x": 370,
         "y": 520,
         "wires": [
-            [
-                "c5dbde5ddf1d2948"
-            ]
+            []
         ]
     },
     {
@@ -1945,9 +1972,7 @@
         "x": 370,
         "y": 600,
         "wires": [
-            [
-                "afd03a19d9bcbf2b"
-            ]
+            []
         ]
     },
     {
@@ -3470,9 +3495,7 @@
         "x": 610,
         "y": 200,
         "wires": [
-            [
-                "bf484a651d052565"
-            ]
+            []
         ]
     },
     {
@@ -3508,9 +3531,7 @@
         "x": 610,
         "y": 280,
         "wires": [
-            [
-                "bf484a651d052565"
-            ]
+            []
         ]
     },
     {
@@ -3528,10 +3549,7 @@
         "x": 620,
         "y": 360,
         "wires": [
-            [
-                "bf484a651d052565",
-                "91a3ba09c88341b9"
-            ]
+            []
         ]
     },
     {
@@ -3565,9 +3583,7 @@
         "x": 610,
         "y": 480,
         "wires": [
-            [
-                "bf484a651d052565"
-            ]
+            []
         ]
     },
     {
@@ -3585,9 +3601,7 @@
         "x": 610,
         "y": 560,
         "wires": [
-            [
-                "bf484a651d052565"
-            ]
+            []
         ]
     },
     {
