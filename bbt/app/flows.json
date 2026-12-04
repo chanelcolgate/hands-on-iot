@@ -150,6 +150,31 @@
         "rejectUnauthorized": true
     },
     {
+        "id": "f9bbc0df402d70f0",
+        "type": "postgreSQLConfig",
+        "name": "",
+        "host": "host.docker.internal",
+        "hostFieldType": "str",
+        "port": 5432,
+        "portFieldType": "num",
+        "database": "iotmind",
+        "databaseFieldType": "str",
+        "ssl": "false",
+        "sslFieldType": "bool",
+        "applicationName": "",
+        "applicationNameType": "str",
+        "max": 10,
+        "maxFieldType": "num",
+        "idle": 1000,
+        "idleFieldType": "num",
+        "connectionTimeout": 10000,
+        "connectionTimeoutFieldType": "num",
+        "userFieldType": "cred",
+        "userEnv": "",
+        "passwordFieldType": "cred",
+        "passwordEnv": ""
+    },
+    {
         "id": "51f705db47c816b7",
         "type": "mqtt in",
         "z": "547a59bae597a065",
@@ -1552,6 +1577,69 @@
                 "86eda2d93c8f360f"
             ]
         ]
+    },
+    {
+        "id": "408b9d001250b4be",
+        "type": "postgresql",
+        "z": "547a59bae597a065",
+        "name": "iotmind",
+        "query": "-- ============================================================================\n-- File: 01_oee_chail_mang_grafana.sql\n-- Purpose: Tính OEE (A, P, Q, OEE) theo từng chu kỳ sơ đồ sắp bông (key = 772)\n--          cho cụm Chải màng (key = 327: SoMayChay; key = 323: rulo).\n--          P dùng định mức phút/rulo theo Mã bán thành phẩm (key = 772, str_v):\n--          Bông tẩm cồn = 270, Gòn se = 180, còn lại = 70.\n-- Engine: PostgreSQL / Grafana (grafana-postgresql-datasource)\n-- ============================================================================\n\nWITH bounds AS (\n  SELECT\n    ($__unixEpochFrom()::bigint * 1000::bigint) AS from_ts,\n    ($__unixEpochTo()::bigint * 1000::bigint) AS to_ts\n),\n\n-- Khử trùng lặp (key, ts) trong khung thời gian để tránh sai lệch Window Function\nkv_in_range AS (\n  SELECT DISTINCT ON (t.key, t.ts)\n    t.key,\n    t.ts,\n    t.str_v,\n    t.long_v\n  FROM ts_kv t\n  CROSS JOIN bounds b\n  WHERE t.key IN (323, 327, 772)\n    AND t.ts BETWEEN b.from_ts AND b.to_ts\n    AND (\n      (t.key = 772 AND t.str_v IS NOT NULL)\n      OR (t.key IN (323, 327) AND t.long_v IS NOT NULL)\n    )\n  ORDER BY t.key, t.ts ASC\n),\n\n-- Lấy 1 bản ghi ngay trước from_ts cho mỗi key để biết trạng thái đang chạy/dừng/sơ đồ\nkv_prev_one AS (\n  SELECT DISTINCT ON (t.key)\n    t.key,\n    t.ts,\n    t.str_v,\n    t.long_v\n  FROM ts_kv t\n  CROSS JOIN bounds b\n  WHERE t.key IN (323, 327, 772)\n    AND t.ts < b.from_ts\n    AND (\n      (t.key = 772 AND t.str_v IS NOT NULL)\n      OR (t.key IN (323, 327) AND t.long_v IS NOT NULL)\n    )\n  ORDER BY t.key, t.ts DESC\n),\n\nkv_slice AS (\n  SELECT key, ts, str_v, long_v FROM kv_in_range\n  UNION ALL\n  SELECT key, ts, str_v, long_v FROM kv_prev_one\n),\n\n-- 1. Xác định các chu kỳ sơ đồ sắp bông (key = 772)\nso_do_changes AS (\n  SELECT\n    ts AS raw_ts,\n    GREATEST(ts, (SELECT from_ts FROM bounds)) AS start_ts,\n    str_v AS loai_bong,\n    LAG(str_v) OVER (ORDER BY ts ASC) AS prev_loai_bong\n  FROM kv_slice\n  WHERE key = 772 AND str_v IS NOT NULL\n),\nso_do_periods AS (\n  SELECT\n    ROW_NUMBER() OVER (ORDER BY start_ts ASC) AS ky_id,\n    loai_bong,\n    start_ts,\n    LEAD(start_ts, 1, (SELECT to_ts FROM bounds)) OVER (ORDER BY start_ts ASC) AS end_ts\n  FROM so_do_changes\n  WHERE prev_loai_bong IS NULL OR loai_bong <> prev_loai_bong\n),\n\n-- Trạng thái mang sang (carry-over) của key 327 và 323 tại thời điểm bắt đầu mỗi chu kỳ\n-- Nếu ngay tại start_ts chưa có bản ghi mới, lấy bản ghi gần nhất <= start_ts và neo mốc ts = p.start_ts\ncarry_over_327 AS (\n  SELECT\n    p.ky_id,\n    p.start_ts,\n    p.end_ts,\n    327 AS key,\n    p.start_ts AS ts,\n    prev_327.long_v\n  FROM so_do_periods p\n  CROSS JOIN LATERAL (\n    SELECT k.long_v\n    FROM kv_slice k\n    WHERE k.key = 327\n      AND k.ts <= p.start_ts\n      AND k.long_v IS NOT NULL\n    ORDER BY k.ts DESC\n    LIMIT 1\n  ) prev_327\n  WHERE NOT EXISTS (\n    SELECT 1\n    FROM kv_slice k2\n    WHERE k2.key = 327\n      AND k2.ts = p.start_ts\n      AND k2.long_v IS NOT NULL\n  )\n),\n\ncarry_over_323 AS (\n  SELECT\n    p.ky_id,\n    p.start_ts,\n    p.end_ts,\n    323 AS key,\n    p.start_ts AS ts,\n    prev_323.long_v\n  FROM so_do_periods p\n  CROSS JOIN LATERAL (\n    SELECT k.long_v\n    FROM kv_slice k\n    WHERE k.key = 323\n      AND k.ts <= p.start_ts\n      AND k.long_v IS NOT NULL\n    ORDER BY k.ts DESC\n    LIMIT 1\n  ) prev_323\n  WHERE NOT EXISTS (\n    SELECT 1\n    FROM kv_slice k2\n    WHERE k2.key = 323\n      AND k2.ts = p.start_ts\n      AND k2.long_v IS NOT NULL\n  )\n),\n\n-- Gắn toàn bộ bản ghi 323 và 327 (bao gồm trạng thái carry-over đầu chu kỳ) vào từng chu kỳ\ntagged_events AS (\n  SELECT\n    p.ky_id,\n    p.start_ts,\n    p.end_ts,\n    k.key,\n    k.ts,\n    k.long_v\n  FROM kv_slice k\n  JOIN so_do_periods p\n    ON k.ts >= p.start_ts\n   AND k.ts < p.end_ts\n  WHERE k.key IN (323, 327)\n    AND k.long_v IS NOT NULL\n\n  UNION ALL\n\n  SELECT ky_id, start_ts, end_ts, key, ts, long_v\n  FROM carry_over_327\n\n  UNION ALL\n\n  SELECT ky_id, start_ts, end_ts, key, ts, long_v\n  FROM carry_over_323\n),\n\n-- 2. Đếm số lần đổi rulo (key = 323) theo từng chu kỳ sơ đồ sắp bông\nrulo_counts AS (\n  SELECT\n    ky_id,\n    COUNT(*) FILTER (\n      WHERE prev_val IS NULL OR long_v <> prev_val\n    ) AS so_rulo\n  FROM (\n    SELECT\n      ky_id,\n      long_v,\n      LAG(long_v) OVER (PARTITION BY ky_id ORDER BY ts ASC) AS prev_val\n    FROM tagged_events\n    WHERE key = 323\n  ) r\n  GROUP BY ky_id\n),\n\n-- 3. Tính thời gian 18 máy chải dừng (key = 327, long_v = 0) theo từng chu kỳ\nstop_minutes AS (\n  SELECT\n    ky_id,\n    COALESCE(\n      SUM(\n        GREATEST(0::bigint, LEAST(next_ts, end_ts) - GREATEST(ts, start_ts))\n      ) FILTER (WHERE long_v = 0) / 60000.0,\n      0.0\n    ) AS thoi_gian_dung_phut\n  FROM (\n    SELECT\n      ky_id,\n      start_ts,\n      end_ts,\n      ts,\n      long_v,\n      LEAD(ts, 1, end_ts) OVER (PARTITION BY ky_id ORDER BY ts ASC) AS next_ts\n    FROM tagged_events\n    WHERE key = 327\n  ) m\n  GROUP BY ky_id\n),\n\n-- 4. Tổng hợp A, Q = 1, P và OEE theo từng chu kỳ\ncalc AS (\n  SELECT\n    p.ky_id,\n    p.start_ts,\n    p.end_ts,\n    p.loai_bong,\n    COALESCE(r.so_rulo, 0) AS so_rulo,\n    (p.end_ts - p.start_ts) / 60000.0 AS tong_phut,\n    COALESCE(s.thoi_gian_dung_phut, 0.0) AS dung_phut,\n    GREATEST(((p.end_ts - p.start_ts) / 60000.0) - COALESCE(s.thoi_gian_dung_phut, 0.0), 0.0) AS chay_thuc_te_phut,\n    CASE\n      WHEN p.loai_bong ILIKE '%bông tẩm cồn%' THEN 270.0\n      WHEN p.loai_bong ILIKE '%gòn se%'       THEN 180.0\n      ELSE 70.0\n    END AS dinh_muc_phut\n  FROM so_do_periods p\n  LEFT JOIN rulo_counts r ON r.ky_id = p.ky_id\n  LEFT JOIN stop_minutes s ON s.ky_id = p.ky_id\n  WHERE p.end_ts > p.start_ts\n),\nmetrics AS (\n  SELECT\n    *,\n    -- A dạng thập phân (0..1)\n    COALESCE(chay_thuc_te_phut / NULLIF(tong_phut, 0), 0.0) AS a_ratio,\n    -- Phút thực tế / 1 rulo\n    (chay_thuc_te_phut / NULLIF(so_rulo, 0)) AS phut_tren_rulo,\n    -- P dạng thập phân (định_mức × số_rulo / chạy_thực_tế), kẹt tối đa 1.0 (100%)\n    LEAST(\n      COALESCE(dinh_muc_phut * so_rulo / NULLIF(chay_thuc_te_phut, 0), 0.0),\n      1.0\n    ) AS p_ratio,\n    -- Q cố định = 1.0 (tương đương 100%)\n    1.0::double precision AS q_ratio\n  FROM calc\n)\n\nSELECT\n  to_timestamp(start_ts / 1000.0) AS \"Bắt đầu sơ đồ\",\n  to_timestamp(end_ts / 1000.0) AS \"Kết thúc sơ đồ\",\n  loai_bong AS \"Mã bán thành phẩm\",\n  so_rulo AS \"Số rulo\",\n  ROUND(tong_phut::numeric, 2) AS \"Tổng thời gian chu kỳ (phút)\",\n  ROUND(dung_phut::numeric, 2) AS \"Thời gian 18 máy dừng (phút)\",\n  ROUND(chay_thuc_te_phut::numeric, 2) AS \"Thời gian chạy thực tế (phút)\",\n  ROUND(phut_tren_rulo::numeric, 2) AS \"Phút thực tế / 1 rulo\",\n  ROUND(dinh_muc_phut::numeric, 2) AS \"Định mức (phút/rulo)\",\n  ROUND((a_ratio * 100.0)::numeric, 2) AS \"Availability A (%)\",\n  ROUND((q_ratio * 100.0)::numeric, 2) AS \"Quality Q (%)\",\n  ROUND((p_ratio * 100.0)::numeric, 2) AS \"Performance P (%)\",\n  ROUND((a_ratio * p_ratio * q_ratio * 100.0)::numeric, 2) AS \"OEE (%)\"\nFROM metrics\nORDER BY start_ts DESC;\n",
+        "postgreSQLConfig": "f9bbc0df402d70f0",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 1777.4000244140625,
+        "y": 320.1999816894531,
+        "wires": [
+            [
+                "78d54c056acbafe5"
+            ]
+        ]
+    },
+    {
+        "id": "cba2f10a649bd359",
+        "type": "inject",
+        "z": "547a59bae597a065",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 1600,
+        "y": 320,
+        "wires": [
+            [
+                "408b9d001250b4be"
+            ]
+        ]
+    },
+    {
+        "id": "78d54c056acbafe5",
+        "type": "debug",
+        "z": "547a59bae597a065",
+        "name": "debug 26",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1960,
+        "y": 320,
+        "wires": []
     },
     {
         "id": "1e3de0ed69b7f6b5",
