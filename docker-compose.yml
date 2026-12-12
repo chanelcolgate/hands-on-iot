@@ -5,8 +5,12 @@ services:
     user: root
     ports:
       - "1890:1880"
+    environment:
+      - NODERED_API_KEY=f597d15e4fb583a86eeca561643d11a1436aced853cf6acc54259c25d5968485
     volumes:
       - ./data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   influxdb:
     image: "influxdb:1.8.3"
@@ -25,6 +29,9 @@ services:
       - "3090:3000"
     volumes:
       - "grafana-data:/var/lib/grafana"
+      - "./grafana:/etc/grafana"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
 volumes:
   node-red-data:
